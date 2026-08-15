@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "authority-lightcone-auditor"
-version = "0.1.0"
+version = "0.1.1"
 description = "Causal-past authority checks for agent decisions. Adapter, never authority."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,6 +22,9 @@ dev = ["pytest>=7.0"]
 
 [tool.setuptools.packages.find]
 include = ["authority_lightcone*"]
+
+[tool.setuptools.package-data]
+authority_lightcone = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

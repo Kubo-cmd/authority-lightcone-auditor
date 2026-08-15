@@ -24,7 +24,7 @@ python3 -m pip install -e ".[dev]"
 ## API
 
 ```python
-from authority_lightcone import Trace, audit_decision
+from authority_lightcone import Trace, audit_decision, validate_witness
 
 trace = Trace()
 trace.add(
@@ -42,7 +42,13 @@ trace.add(
     vector_clock={"agent-a": 1, "council": 1},
     cites=("obs-a",),
 )
-print(audit_decision(trace, "dec-1")["healthy"])
+print(validate_witness(audit_decision(trace, "dec-1"))["healthy"])
+```
+
+## CLI
+
+```bash
+python3 -m authority_lightcone audit trace.json dec-1
 ```
 
 ## Tests

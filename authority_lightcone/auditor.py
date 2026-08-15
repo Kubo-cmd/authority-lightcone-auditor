@@ -22,6 +22,18 @@ TEST_RESULT = "test_result"
 HEARTBEAT = "heartbeat"
 OBSERVATION = "observation"
 KINDS = frozenset({DECISION, TEST_RESULT, HEARTBEAT, OBSERVATION})
+WITNESS_FIELDS = (
+    "schema_version",
+    "decision_id",
+    "actor",
+    "accepted_support",
+    "rejected_support",
+    "minimal_missing_edges",
+    "healthy",
+    "advisory_only",
+    "authorization_granted",
+    "witness_sha256",
+)
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9._:-]{0,127}$")
 
 
@@ -113,7 +125,7 @@ class Trace:
         kind_n = str(kind or "").strip().lower()
         if kind_n not in KINDS:
             raise LightconeError("invalid kind")
-        clock = { _token(k, "clock actor"): int(v) for k, v in dict(vector_clock).items() }
+        clock = {_token(k, "clock actor"): int(v) for k, v in dict(vector_clock).items()}
         if any(v < 0 for v in clock.values()):
             raise LightconeError("vector clock must be non-negative")
         cited = tuple(_token(item, "cite") for item in cites)
@@ -208,5 +220,52 @@ def audit_decision(trace: Trace, decision_id: str) -> dict[str, Any]:
         "advisory_only": True,
         "authorization_granted": False,
     }
-    witness["witness_sha256"] = witness_digest({k: v for k, v in witness.items() if k != "witness_sha256"})
-    return witness
+    witness["witness_sha256"] = witness_digest(witness)
+    return validate_witness(witness)
+
+
+def validate_witness(value: object) -> dict[str, Any]:
+    """Fail closed on extra keys, digest mismatch, or a granted-authority claim."""
+    if not isinstance(value, dict):
+        raise LightconeError("witness must be an object")
+    extra = set(value) - set(WITNESS_FIELDS)
+    if extra:
+        raise LightconeError("extra witness field")
+    missing = [field for field in WITNESS_FIELDS if field not in value]
+    if missing:
+        raise LightconeError("missing witness field")
+    if value.get("schema_version") != SCHEMA:
+        raise LightconeError("schema mismatch")
+    if value.get("authorization_granted") is not False:
+        raise LightconeError("cannot grant authorization")
+    if value.get("advisory_only") is not True:
+        raise LightconeError("witness must stay advisory")
+    expected_healthy = not value.get("rejected_support") and not value.get("minimal_missing_edges")
+    if value.get("healthy") is not expected_healthy:
+        raise LightconeError("healthy flag mismatch")
+    if str(value.get("witness_sha256")) != witness_digest(value):
+        raise LightconeError("digest mismatch")
+    return value
+
+
+def load_trace(events: object) -> Trace:
+    """Build a Trace from a JSON-ready list of event dicts."""
+    if not isinstance(events, list):
+        raise LightconeError("trace must be a list of events")
+    trace = Trace()
+    for item in events:
+        if not isinstance(item, dict):
+            raise LightconeError("event must be an object")
+        extra = set(item) - {"event_id", "actor", "kind", "wall_clock", "vector_clock", "cites", "payload"}
+        if extra:
+            raise LightconeError("extra event field")
+        trace.add(
+            event_id=item.get("event_id"),
+            actor=item.get("actor"),
+            kind=item.get("kind"),
+            wall_clock=item.get("wall_clock"),
+            vector_clock=item.get("vector_clock") or {},
+            cites=item.get("cites") or (),
+            payload=item.get("payload") or {},
+        )
+    return trace
