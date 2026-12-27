@@ -9,7 +9,7 @@ description = "Causal-past authority checks for agent decisions. Adapter, never 
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Kubo100x" }]
+authors = [{ name = "kubo" }]
 classifiers = [
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
